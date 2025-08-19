@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cue表倒數</title>
+    <!-- 引入 Tailwind CSS 確保響應式設計，並結合您的原有風格 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 引入科技感字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+
+    <style>
+        /* 您的原有設計風格 */
+        body {
+            background: linear-gradient(to right, #111, #333);
+            color: white;
+            font-family: 'Inter', sans-serif;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 2px 2px 20px rgba(255, 0, 0, 0.5);
+            border-radius: 1rem;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            color: white;
+        }
+        textarea {
+            border: 1px solid #ff4444;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            resize: none;
+        }
+        
+        /* 科技感字體樣式 */
+        .tech-font {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* 結合新功能的動態效果 */
+        .adjustment-text {
+            animation: fade-out 1s forwards;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.5rem;
+            font-weight: bold;
+            transition: opacity 0.3s;
+        }
+        @keyframes fade-out {
+            0% { opacity: 1; transform: translate(-50%, -50%); }
+            100% { opacity: 0; transform: translate(-50%, -100%); }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div id="app" class="container w-full max-w-lg p-8 space-y-8 flex flex-col items-center">
+        <!-- 主介面 -->
+        <div id="main-view" class="w-full flex flex-col items-center space-y-6">
+            <h1 class="text-4xl font-bold">📅 Cue表倒數計時</h1>
+            
+            <!-- 現在時間 -->
+            <div class="text-center">
+                <p class="text-lg text-gray-300">⏰ 現在時間</p>
+                <h2 id="current-time-display" class="text-5xl font-bold text-green-400 mt-1 tech-font">00:00:00</h2>
+            </div>
+
+            <!-- 目前流程 -->
+            <div class="text-center">
+                <p class="text-lg text-gray-300">現在進行的流程</p>
+                <h2 id="current-activity-name" class="text-3xl font-bold text-yellow-400 mt-1"></h2>
+            </div>
+
+            <!-- 倒數計時器 -->
+            <div class="relative w-full text-center">
+                <span id="countdown-display" class="font-mono text-8xl font-light text-white tech-font">00:00:00</span>
+                <span id="adjustment-overlay" class="adjustment-text opacity-0"></span>
+            </div>
+
+            <!-- 提早/延遲 顯示 -->
+            <div class="text-center">
+                <p id="deviation-display" class="text-lg font-semibold mt-2"></p>
+            </div>
+
+            <!-- 下一個流程 -->
+            <div class="text-center mt-6">
+                <p class="text-md text-gray-300">下一個流程</p>
+                <p id="next-activity-name" class="text-xl font-semibold text-gray-200"></p>
+            </div>
+            
+            <!-- 時間調整按鈕 -->
+            <div class="flex space-x-8 mt-8 justify-center w-full">
+                <button id="adjust-down" class="bg-gray-800 text-white px-6 py-3 rounded-full font-bold text-xl shadow-lg w-1/2 max-w-[150px] hover:bg-gray-700 transition-colors duration-200">
+                    -10秒
+                </button>
+                <button id="adjust-up" class="bg-gray-800 text-white px-6 py-3 rounded-full font-bold text-xl shadow-lg w-1/2 max-w-[150px] hover:bg-gray-700 transition-colors duration-200">
+                    +10秒
+                </button>
+            </div>
+
+            <button id="toggle-view-btn" class="text-blue-400 hover:underline mt-8">
+                編輯流程
+            </button>
+        </div>
+
+        <!-- 流程編輯後台 -->
+        <div id="editor-view" class="w-full space-y-6 hidden">
+            <h2 class="text-2xl font-bold text-white text-center">編輯活動流程</h2>
+            <form id="schedule-form" class="space-y-4">
+                <label for="schedule-input" class="text-gray-300">📌 輸入活動流程（例:[12:00 球迷進場]，每行一個）:</label>
+                <textarea id="schedule-input" class="w-full h-48 p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="請在此輸入您的活動流程&#10;格式：&#10;14:00 主持人開場&#10;14:15 來賓致詞&#10;14:30 歌舞表演"></textarea>
+                <p class="text-sm text-gray-400">格式範例：`HH:MM 活動名稱`</p>
+                <button type="submit" class="w-full py-3 bg-gray-800 text-white rounded-xl font-bold text-lg shadow-lg hover:bg-gray-700 transition-colors duration-200">
+                    儲存流程
+                </button>
+            </form>
+            <button id="toggle-editor-btn" class="text-blue-400 hover:underline">
+                返回計時器
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // DOM 元素
+        const mainView = document.getElementById('main-view');
+        const editorView = document.getElementById('editor-view');
+        const toggleViewBtn = document.getElementById('toggle-view-btn');
+        const toggleEditorBtn = document.getElementById('toggle-editor-btn');
+        const scheduleForm = document.getElementById('schedule-form');
+        const scheduleInput = document.getElementById('schedule-input');
+        const currentTimeDisplay = document.getElementById('current-time-display');
+        const currentActivityName = document.getElementById('current-activity-name');
+        const countdownDisplay = document.getElementById('countdown-display');
+        const nextActivityName = document.getElementById('next-activity-name');
+        const deviationDisplay = document.getElementById('deviation-display');
+        const adjustUpBtn = document.getElementById('adjust-up');
+        const adjustDownBtn = document.getElementById('adjust-down');
+        const adjustmentOverlay = document.getElementById('adjustment-overlay');
+
+        // 狀態變數
+        let schedule = [];
+        let currentActivityIndex = 0;
+        let mainLoopInterval = null;
+
+        // 預設活動流程，如果沒有儲存的話
+        const defaultSchedule = `14:00 主持人開場
+14:15 來賓致詞
+14:30 藝人表演
+15:00 抽獎活動
+15:30 散場`;
+
+        // 初始化
+        function init() {
+            const savedSchedule = localStorage.getItem('eventSchedule');
+            if (savedSchedule) {
+                scheduleInput.value = savedSchedule;
+            } else {
+                scheduleInput.value = defaultSchedule;
+            }
+            parseSchedule();
+            startMainLoop();
+        }
+
+        // 解析排程表
+        function parseSchedule() {
+            const lines = scheduleInput.value.trim().split('\n');
+            schedule = lines.map(line => {
+                const parts = line.split(/(\d{2}:\d{2})\s(.+)/);
+                if (parts.length < 3) return null;
+                const [_, timeStr, activityName] = parts;
+                const [hours, minutes] = timeStr.split(':').map(Number);
+                
+                const now = new Date();
+                const eventTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0);
+
+                return {
+                    plannedTime: eventTime.getTime(),
+                    time: eventTime.getTime(), // 這是可調整的時間戳
+                    name: activityName.trim()
+                };
+            }).filter(item => item !== null);
+            schedule.sort((a, b) => a.time - b.time);
+            currentActivityIndex = findCurrentActivityIndex();
+        }
+        
+        // 根據目前時間找出正在進行中的活動
+        function findCurrentActivityIndex() {
+            const now = new Date().getTime();
+            let index = 0;
+            for (let i = 0; i < schedule.length; i++) {
+                if (schedule[i].time > now) {
+                    index = i - 1;
+                    break;
+                }
+            }
+            if (index < 0) {
+                index = 0;
+            }
+            return index;
+        }
+
+        // 主迴圈，每秒執行一次
+        function startMainLoop() {
+            clearInterval(mainLoopInterval);
+            mainLoopInterval = setInterval(() => {
+                const now = new Date().getTime();
+                
+                // 檢查是否應該跳轉到下一個流程
+                if (currentActivityIndex + 1 < schedule.length) {
+                    const nextActivityTime = schedule[currentActivityIndex + 1].time;
+                    if (now >= nextActivityTime) {
+                        currentActivityIndex++;
+                        // 當進入下一個流程時，將下一個流程的已調整時間重置為原定時間
+                        if (currentActivityIndex + 1 < schedule.length) {
+                            schedule[currentActivityIndex + 1].time = schedule[currentActivityIndex + 1].plannedTime;
+                        }
+                    }
+                }
+                
+                // 更新介面
+                updateUI(now);
+            }, 1000);
+        }
+
+        // 更新介面顯示
+        function updateUI(now) {
+            if (schedule.length === 0) {
+                currentActivityName.textContent = '無活動';
+                countdownDisplay.textContent = '00:00:00';
+                nextActivityName.textContent = '無';
+                deviationDisplay.textContent = '無';
+                return;
+            }
+            
+            // 顯示現在時間 (HH:mm:ss)
+            const nowObj = new Date(now);
+            const hours = String(nowObj.getHours()).padStart(2, '0');
+            const minutes = String(nowObj.getMinutes()).padStart(2, '0');
+            const seconds = String(nowObj.getSeconds()).padStart(2, '0');
+            currentTimeDisplay.textContent = `${hours}:${minutes}:${seconds}`;
+
+            // 更新活動名稱和字體
+            const currentActivity = schedule[currentActivityIndex];
+            const currentName = currentActivity ? currentActivity.name : '流程已結束';
+            currentActivityName.textContent = currentName;
+            
+            // 檢查是否為抽獎活動，動態新增或移除科技字體
+            if (currentName.includes('抽獎')) {
+                currentActivityName.classList.add('tech-font');
+            } else {
+                currentActivityName.classList.remove('tech-font');
+            }
+            
+            // 下一個流程
+            if (currentActivityIndex + 1 < schedule.length) {
+                nextActivityName.textContent = schedule[currentActivityIndex + 1].name;
+            } else {
+                nextActivityName.textContent = '流程已完成';
+            }
+            
+            // 計算剩餘時間並更新倒數顯示
+            const nextActivityTime = (currentActivityIndex + 1 < schedule.length) ? schedule[currentActivityIndex + 1].time : (now + 3600000);
+            // 修正計時器誤差，使用 Math.ceil 確保倒數計時不會提前跳到 00
+            let remainingTime = Math.max(0, Math.ceil((nextActivityTime - now) / 1000));
+            updateCountdown(remainingTime);
+            
+            // 計算並顯示提早/延遲時間
+            updateDeviationDisplay();
+        }
+        
+        // 更新倒數計時顯示 (HH:mm:ss)
+        function updateCountdown(totalSeconds) {
+            const hours = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = totalSeconds % 60; // 這裡不使用 Math.floor，因為 remainingTime 已經是整數
+            const formattedTime = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            countdownDisplay.textContent = formattedTime;
+        }
+
+        // 更新提早/延遲顯示 - 現在只顯示手動調整的差額
+        function updateDeviationDisplay() {
+            if (currentActivityIndex + 1 < schedule.length) {
+                const nextActivity = schedule[currentActivityIndex + 1];
+                const deviationInSeconds = Math.round((nextActivity.time - nextActivity.plannedTime) / 1000);
+            
+                const absDeviation = Math.abs(deviationInSeconds);
+                const mins = Math.floor(absDeviation / 60);
+                const secs = absDeviation % 60;
+                
+                if (deviationInSeconds > 0) {
+                    deviationDisplay.textContent = `延遲 ${mins} 分 ${secs} 秒`;
+                    deviationDisplay.classList.add('text-red-400');
+                    deviationDisplay.classList.remove('text-green-400');
+                } else if (deviationInSeconds < 0) {
+                    deviationDisplay.textContent = `提早 ${mins} 分 ${secs} 秒`;
+                    deviationDisplay.classList.add('text-green-400');
+                    deviationDisplay.classList.remove('text-red-400');
+                } else {
+                    deviationDisplay.textContent = '準時';
+                    deviationDisplay.classList.remove('text-red-400', 'text-green-400');
+                }
+            } else {
+                deviationDisplay.textContent = '';
+            }
+        }
+
+        // 調整時間
+        function adjustTime(seconds) {
+            if (currentActivityIndex + 1 < schedule.length) {
+                 schedule[currentActivityIndex + 1].time += seconds * 1000;
+            } else {
+                 const now = new Date().getTime();
+                 schedule[currentActivityIndex].time = now + (seconds * 1000);
+            }
+            showAdjustmentOverlay(seconds);
+        }
+        
+        // 顯示調整覆蓋
+        function showAdjustmentOverlay(seconds) {
+            adjustmentOverlay.textContent = `${seconds > 0 ? '+' : ''}${seconds}秒`;
+            adjustmentOverlay.classList.remove('opacity-0');
+            if (seconds > 0) {
+                adjustmentOverlay.classList.add('text-green-400');
+                adjustmentOverlay.classList.remove('text-red-400');
+            } else {
+                adjustmentOverlay.classList.add('text-red-400');
+                adjustmentOverlay.classList.remove('text-green-400');
+            }
+            adjustmentOverlay.style.animation = 'none';
+            void adjustmentOverlay.offsetWidth;
+            adjustmentOverlay.style.animation = 'fade-out 1s forwards';
+        }
+
+        // 事件監聽器
+        toggleViewBtn.addEventListener('click', () => {
+            mainView.classList.add('hidden');
+            editorView.classList.remove('hidden');
+        });
+
+        toggleEditorBtn.addEventListener('click', () => {
+            editorView.classList.add('hidden');
+            mainView.classList.remove('hidden');
+            parseSchedule();
+            startMainLoop(); // 回到主畫面後重新啟動計時
+        });
+
+        scheduleForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            localStorage.setItem('eventSchedule', scheduleInput.value);
+            editorView.classList.add('hidden');
+            mainView.classList.remove('hidden');
+            parseSchedule();
+            startMainLoop(); // 儲存後重新啟動計時
+        });
+
+        adjustUpBtn.addEventListener('click', () => adjustTime(10));
+        adjustDownBtn.addEventListener('click', () => adjustTime(-10));
+        
+        init();
+    </script>
+</body>
+</html>
